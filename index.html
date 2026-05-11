@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>My Task Manager</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0F4C35" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Tasks" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --forest: #0F4C35;
+    --green: #1D9E75;
+    --green-mid: #16755A;
+    --mint: #A8F0D4;
+    --cream: #FAF8F3;
+    --warm: #F2EDE3;
+    --warm2: #E8E0D0;
+    --ink: #1A1712;
+    --ink2: #5C5649;
+    --ink3: #9E9589;
+    --border: rgba(26,23,18,0.1);
+    --border-md: rgba(26,23,18,0.18);
+    --surface: #FFFFFF;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --radius-pill: 999px;
+    --font: 'Syne', sans-serif;
+    --mono: 'DM Mono', monospace;
+    --shadow: 0 2px 8px rgba(15,76,53,0.08), 0 1px 2px rgba(15,76,53,0.04);
+    --shadow-md: 0 8px 24px rgba(15,76,53,0.12), 0 2px 6px rgba(15,76,53,0.06);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --cream: #121410;
+      --warm: #1A1C18;
+      --warm2: #242720;
+      --ink: #EEF0E8;
+      --ink2: #A8AA9E;
+      --ink3: #5E6058;
+      --border: rgba(238,240,232,0.08);
+      --border-md: rgba(238,240,232,0.14);
+      --surface: #1A1C18;
+      --mint: #0A3D28;
+      --shadow: 0 2px 8px rgba(0,0,0,0.3);
+      --shadow-md: 0 8px 24px rgba(0,0,0,0.4);
+    }
+  }
+
+  html, body { height: 100%; background: var(--cream); }
+
+  body {
+    font-family: var(--font);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  .app {
+    display: flex; flex-direction: column;
+    height: 100dvh; max-width: 480px; margin: 0 auto;
+    background: var(--cream);
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--forest);
+    padding: 20px 20px 16px;
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    position: relative; overflow: hidden; flex-shrink: 0;
+  }
+  .header::before {
+    content: '';
+    position: absolute; top: -40px; right: -40px;
+    width: 160px; height: 160px; border-radius: 50%;
+    background: rgba(168,240,212,0.06); pointer-events: none;
+  }
+  .header::after {
+    content: '';
+    position: absolute; bottom: -20px; left: 30%;
+    width: 100px; height: 100px; border-radius: 50%;
+    background: rgba(168,240,212,0.04); pointer-events: none;
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .app-name {
+    font-size: 20px; font-weight: 800; color: #fff;
+    letter-spacing: -0.5px; display: flex; align-items: center; gap: 10px;
+  }
+  .app-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--green); display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+  }
+  .sync-pill {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; font-family: var(--mono); font-weight: 500;
+    color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.08);
+    padding: 4px 10px; border-radius: var(--radius-pill);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .sync-led {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--ink3); transition: all 0.4s;
+  }
+  .sync-led.live { background: var(--mint); box-shadow: 0 0 0 3px rgba(168,240,212,0.2); }
+  .sync-led.err { background: #FF6B6B; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 14px; }
+  .stat {
+    background: rgba(255,255,255,0.07); border-radius: 10px;
+    padding: 8px 6px; text-align: center; border: 1px solid rgba(255,255,255,0.08);
+  }
+  .stat-val { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: -1px; line-height: 1; }
+  .stat-lbl { font-size: 9px; color: rgba(255,255,255,0.5); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--mono); }
+
+  .prog-track { height: 4px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 100%; background: var(--mint); border-radius: 99px; transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+
+  /* ── Date bar ── */
+  .date-bar {
+    background: var(--warm); border-bottom: 1px solid var(--border);
+    padding: 8px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .date-str { font-size: 11px; font-family: var(--mono); color: var(--ink3); }
+  .clear-btn {
+    font-size: 10px; font-family: var(--mono); color: var(--ink3);
+    background: none; border: none; cursor: pointer; padding: 2px 0;
+    text-decoration: underline; text-underline-offset: 2px; transition: color 0.15s;
+  }
+  .clear-btn:hover { color: #E24B4A; }
+
+  /* ── Offline bar ── */
+  .offline-bar {
+    background: #FFF3CD; color: #856404; font-size: 11px; font-family: var(--mono);
+    text-align: center; padding: 6px 16px; display: none; flex-shrink: 0;
+    border-bottom: 1px solid rgba(133,100,4,0.2);
+  }
+  .offline-bar.show { display: block; }
+
+  /* ── Install banner ── */
+  .install-banner {
+    margin: 12px 16px 0; padding: 10px 14px;
+    background: var(--mint); border-radius: var(--radius-sm);
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  .install-banner.hidden { display: none; }
+  .install-banner p { font-size: 12px; color: var(--forest); font-weight: 600; flex: 1; }
+  .install-btn {
+    font-size: 11px; font-family: var(--font); font-weight: 700;
+    padding: 5px 12px; background: var(--forest); color: #fff;
+    border: none; border-radius: 6px; cursor: pointer; white-space: nowrap;
+  }
+  .install-x { background: none; border: none; cursor: pointer; color: var(--forest); font-size: 18px; padding: 0; }
+
+  /* ── Filters ── */
+  .filters {
+    display: flex; gap: 6px; padding: 12px 16px;
+    overflow-x: auto; scrollbar-width: none;
+    background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .filters::-webkit-scrollbar { display: none; }
+  .f-btn {
+    font-size: 11px; font-family: var(--mono); font-weight: 500;
+    padding: 5px 13px; border-radius: var(--radius-pill); white-space: nowrap;
+    border: 1px solid var(--border-md); background: transparent;
+    color: var(--ink2); cursor: pointer; transition: all 0.15s; flex-shrink: 0;
+  }
+  .f-btn.active {
+    background: var(--forest); color: #fff; border-color: var(--forest);
+  }
+
+  /* ── Scroll area ── */
+  .scroll { flex: 1; overflow-y: auto; padding: 16px; overscroll-behavior: contain; }
+  .scroll::-webkit-scrollbar { width: 3px; }
+  .scroll::-webkit-scrollbar-thumb { background: var(--border-md); border-radius: 99px; }
+
+  .section-hd {
+    font-size: 10px; font-weight: 700; color: var(--ink3);
+    text-transform: uppercase; letter-spacing: 0.1em;
+    font-family: var(--mono); margin-bottom: 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-hd::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .task-group { margin-bottom: 20px; }
+
+  .task-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px;
+    display: flex; align-items: flex-start; gap: 12px;
+    margin-bottom: 6px; box-shadow: var(--shadow);
+    transition: opacity 0.2s, box-shadow 0.15s;
+    animation: pop 0.2s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes pop { from { opacity: 0; transform: scale(0.96) translateY(4px); } to { opacity: 1; transform: none; } }
+  .task-card:hover { box-shadow: var(--shadow-md); }
+  .task-card.done { opacity: 0.4; }
+  .task-card.done .t-name { text-decoration: line-through; color: var(--ink2); }
+
+  .chk {
+    width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0;
+    border: 1.5px solid var(--border-md); background: transparent;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.18s; margin-top: 1px;
+  }
+  .chk:active { transform: scale(0.85); }
+  .chk.on { background: var(--green); border-color: var(--green); }
+  .chk.on::after {
+    content: ''; width: 5px; height: 9px;
+    border: 2px solid #fff; border-top: none; border-left: none;
+    transform: rotate(45deg) translateY(-1px); display: block;
+  }
+
+  .t-body { flex: 1; min-width: 0; }
+  .t-name { font-size: 14px; font-weight: 600; line-height: 1.4; word-break: break-word; }
+  .t-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
+  .badge {
+    font-size: 9px; font-weight: 700; font-family: var(--mono);
+    padding: 2px 7px; border-radius: var(--radius-pill); letter-spacing: 0.03em;
+  }
+  .b-urgent { background: #FFEDED; color: #C0392B; }
+  .b-high { background: #FFF4E0; color: #B7600A; }
+  .b-medium { background: #E8F0FF; color: #2459C5; }
+  .b-low { background: #EDFFF5; color: #1A7A46; }
+  .b-work { background: #F0EEFF; color: #4B35CC; }
+  .b-personal { background: #FFF0F5; color: #B5254B; }
+
+  @media (prefers-color-scheme: dark) {
+    .b-urgent { background: #3D1010; color: #FF9E9E; }
+    .b-high { background: #3D2500; color: #FFBA70; }
+    .b-medium { background: #0D1F4A; color: #90ADFF; }
+    .b-low { background: #0A2E1A; color: #7EFAB3; }
+    .b-work { background: #1E1550; color: #B8ABFF; }
+    .b-personal { background: #350D20; color: #FFB0CC; }
+  }
+
+  .del-btn {
+    background: none; border: none; cursor: pointer; color: var(--ink3);
+    font-size: 18px; padding: 0 2px; flex-shrink: 0; transition: color 0.15s;
+    line-height: 1; align-self: flex-start;
+  }
+  .del-btn:hover { color: #E24B4A; }
+
+  .empty {
+    text-align: center; padding: 56px 20px; color: var(--ink3);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty p { font-size: 13px; font-family: var(--mono); }
+
+  /* ── Add bar ── */
+  .add-bar {
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    flex-shrink: 0;
+  }
+  .add-row1 { display: flex; gap: 8px; margin-bottom: 8px; }
+  .add-input {
+    flex: 1; height: 42px; font-size: 14px; font-family: var(--font); font-weight: 500;
+    padding: 0 14px; border: 1.5px solid var(--border-md); border-radius: var(--radius);
+    background: var(--warm); color: var(--ink); outline: none; transition: border-color 0.15s;
+  }
+  .add-input:focus { border-color: var(--green); background: var(--surface); }
+  .add-input::placeholder { color: var(--ink3); font-weight: 400; }
+  .add-btn {
+    width: 42px; height: 42px; border-radius: var(--radius); border: none;
+    background: var(--forest); color: #fff; font-size: 24px; font-weight: 300;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: background 0.15s, transform 0.1s;
+  }
+  .add-btn:hover { background: var(--green-mid); }
+  .add-btn:active { transform: scale(0.9); }
+  .add-row2 { display: flex; gap: 6px; }
+  .sel {
+    flex: 1; height: 34px; font-size: 11px; font-family: var(--mono); font-weight: 500;
+    padding: 0 10px; border: 1px solid var(--border-md); border-radius: var(--radius-sm);
+    background: var(--warm); color: var(--ink); outline: none; cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .sel:focus { border-color: var(--green); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+    left: 50%; transform: translateX(-50%) translateY(8px);
+    background: var(--ink); color: var(--cream); font-size: 12px;
+    font-family: var(--mono); font-weight: 500;
+    padding: 9px 18px; border-radius: var(--radius-pill);
+    opacity: 0; transition: all 0.25s; pointer-events: none;
+    white-space: nowrap; z-index: 999; box-shadow: var(--shadow-md);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-top">
+      <div class="app-name">
+        <div class="app-icon">✓</div>
+        Tasks
+      </div>
+      <div class="sync-pill">
+        <span class="sync-led" id="sync-led"></span>
+        <span id="sync-txt">connecting</span>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-val" id="s-total">0</div><div class="stat-lbl">Total</div></div>
+      <div class="stat"><div class="stat-val" id="s-done">0</div><div class="stat-lbl">Done</div></div>
+      <div class="stat"><div class="stat-val" id="s-urgent">0</div><div class="stat-lbl">Urgent</div></div>
+      <div class="stat"><div class="stat-val" id="s-pct">0%</div><div class="stat-lbl">Progress</div></div>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="prog" style="width:0%"></div></div>
+  </div>
+
+  <!-- Date + clear -->
+  <div class="date-bar">
+    <span class="date-str" id="date-str"></span>
+    <button class="clear-btn" onclick="clearDone()">Clear completed</button>
+  </div>
+
+  <!-- Offline -->
+  <div class="offline-bar" id="offline-bar">⚡ Offline — changes sync when reconnected</div>
+
+  <!-- Install banner -->
+  <div class="install-banner hidden" id="install-banner">
+    <p>📲 Install as app on your home screen</p>
+    <button class="install-btn" id="install-btn">Install</button>
+    <button class="install-x" id="install-x" aria-label="Dismiss">×</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters">
+    <button class="f-btn active" data-f="all">All</button>
+    <button class="f-btn" data-f="work">Work</button>
+    <button class="f-btn" data-f="personal">Personal</button>
+    <button class="f-btn" data-f="urgent">Urgent</button>
+    <button class="f-btn" data-f="pending">Pending</button>
+    <button class="f-btn" data-f="done">Done</button>
+  </div>
+
+  <!-- Tasks -->
+  <div class="scroll" id="task-list"></div>
+
+  <!-- Add bar -->
+  <div class="add-bar">
+    <div class="add-row1">
+      <input class="add-input" id="task-input" type="text" placeholder="Add a new task…" autocomplete="off" />
+      <button class="add-btn" id="add-btn" aria-label="Add task">+</button>
+    </div>
+    <div class="add-row2">
+      <select class="sel" id="cat-sel">
+        <option value="work">💼 Work</option>
+        <option value="personal">🏠 Personal</option>
+      </select>
+      <select class="sel" id="pri-sel">
+        <option value="urgent">🔴 Urgent</option>
+        <option value="high">🟠 High</option>
+        <option value="medium" selected>🔵 Medium</option>
+        <option value="low">🟢 Low</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import {
+  getFirestore, collection, addDoc, deleteDoc, updateDoc,
+  doc, onSnapshot, serverTimestamp, query, orderBy
+} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+// ── PASTE YOUR FIREBASE CONFIG HERE ──
+const firebaseConfig = {
+  apiKey: "AIzaSyCE9TGgi07c9X-1nA1XPr2wYXBHtv7TQzk",
+  authDomain: "my-task-manager-bea91.firebaseapp.com",
+  projectId: "my-task-manager-bea91",
+  storageBucket: "my-task-manager-bea91.firebasestorage.app",
+  messagingSenderId: "576796164439",
+  appId: "1:576796164439:web:71a846dc31d1c613003e12",
+  measurementId: "G-FSPHWVV3ZD"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+const col = collection(db, 'tasks');
+
+// State
+let tasks = [], filter = 'all';
+const priOrder = { urgent:0, high:1, medium:2, low:3 };
+const priLabel = { urgent:'Urgent', high:'High', medium:'Medium', low:'Low' };
+const catLabel = { work:'Work', personal:'Personal' };
+
+// Date
+document.getElementById('date-str').textContent =
+  new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+// Sync UI
+const led = document.getElementById('sync-led');
+const txt = document.getElementById('sync-txt');
+function setSyncState(s) {
+  led.className = 'sync-led' + (s==='live'?' live':s==='err'?' err':'');
+  txt.textContent = s==='live'?'live sync':s==='err'?'error':'connecting…';
+}
+
+// Offline
+window.addEventListener('online',  () => document.getElementById('offline-bar').classList.remove('show'));
+window.addEventListener('offline', () => document.getElementById('offline-bar').classList.add('show'));
+if (!navigator.onLine) document.getElementById('offline-bar').classList.add('show');
+
+// Real-time listener
+onSnapshot(query(col, orderBy('createdAt','asc')),
+  snap => { tasks = snap.docs.map(d=>({id:d.id,...d.data()})); setSyncState('live'); render(); },
+  err  => { console.error(err); setSyncState('err'); toast('Sync error — check connection'); }
+);
+
+// Add
+async function addTask() {
+  const inp = document.getElementById('task-input');
+  const name = inp.value.trim();
+  if (!name) { inp.focus(); return; }
+  inp.value = ''; inp.focus();
+  try {
+    await addDoc(col, {
+      name,
+      cat: document.getElementById('cat-sel').value,
+      pri: document.getElementById('pri-sel').value,
+      done: false,
+      createdAt: serverTimestamp()
+    });
+    toast('Task added ✓');
+  } catch(e) { toast('Could not add — check connection'); console.error(e); }
+}
+
+// Toggle
+async function toggleDone(id, cur) {
+  try { await updateDoc(doc(db,'tasks',id), { done:!cur }); }
+  catch(e) { toast('Update failed'); }
+}
+
+// Delete
+async function delTask(id) {
+  if (!confirm('Delete this task?')) return;
+  try { await deleteDoc(doc(db,'tasks',id)); toast('Deleted'); }
+  catch(e) { toast('Delete failed'); }
+}
+
+// Clear done
+window.clearDone = async () => {
+  const done = tasks.filter(t=>t.done);
+  if (!done.length) return;
+  if (!confirm(`Clear ${done.length} completed task${done.length>1?'s':''}?`)) return;
+  await Promise.all(done.map(t => deleteDoc(doc(db,'tasks',t.id))));
+  toast('Cleared completed tasks');
+};
+
+// Filters
+document.querySelectorAll('.f-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    filter = btn.dataset.f;
+    document.querySelectorAll('.f-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  });
+});
+
+// Inputs
+document.getElementById('add-btn').addEventListener('click', addTask);
+document.getElementById('task-input').addEventListener('keydown', e => { if(e.key==='Enter') addTask(); });
+
+// Render
+function render() {
+  let list = tasks;
+  if (filter==='work')     list = tasks.filter(t=>t.cat==='work');
+  if (filter==='personal') list = tasks.filter(t=>t.cat==='personal');
+  if (filter==='urgent')   list = tasks.filter(t=>t.pri==='urgent');
+  if (filter==='pending')  list = tasks.filter(t=>!t.done);
+  if (filter==='done')     list = tasks.filter(t=>t.done);
+
+  list = [...list].sort((a,b) => {
+    if (a.done!==b.done) return a.done?1:-1;
+    return priOrder[a.pri]-priOrder[b.pri];
+  });
+
+  const total   = tasks.length;
+  const doneN   = tasks.filter(t=>t.done).length;
+  const urgentN = tasks.filter(t=>t.pri==='urgent'&&!t.done).length;
+  const pct     = total ? Math.round(doneN/total*100) : 0;
+
+  document.getElementById('s-total').textContent  = total;
+  document.getElementById('s-done').textContent   = doneN;
+  document.getElementById('s-urgent').textContent = urgentN;
+  document.getElementById('s-pct').textContent    = pct+'%';
+  document.getElementById('prog').style.width     = pct+'%';
+
+  const el = document.getElementById('task-list');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">✓</div><p>Nothing here — all clear!</p></div>`;
+    return;
+  }
+
+  const sections = {};
+  list.forEach(t => {
+    const k = t.done ? 'done' : t.cat;
+    (sections[k]=sections[k]||[]).push(t);
+  });
+
+  const order  = ['work','personal','done'];
+  const titles = { work:'Work Tasks', personal:'Personal Tasks', done:'Completed' };
+
+  el.innerHTML = '';
+  order.forEach(key => {
+    if (!sections[key]) return;
+    const grp = document.createElement('div');
+    grp.className = 'task-group';
+    grp.innerHTML = `<div class="section-hd">${titles[key]} (${sections[key].length})</div>`;
+    sections[key].forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'task-card'+(t.done?' done':'');
+      card.innerHTML = `
+        <div class="chk${t.done?' on':''}" role="checkbox" aria-checked="${t.done}" tabindex="0"></div>
+        <div class="t-body">
+          <div class="t-name">${esc(t.name)}</div>
+          <div class="t-tags">
+            <span class="badge b-${t.pri}">${priLabel[t.pri]}</span>
+            <span class="badge b-${t.cat}">${catLabel[t.cat]}</span>
+          </div>
+        </div>
+        <button class="del-btn" aria-label="Delete">×</button>
+      `;
+      const chk = card.querySelector('.chk');
+      chk.addEventListener('click', () => toggleDone(t.id, t.done));
+      chk.addEventListener('keydown', e => { if(e.key===' '||e.key==='Enter'){e.preventDefault();toggleDone(t.id,t.done);} });
+      card.querySelector('.del-btn').addEventListener('click', () => delTask(t.id));
+      grp.appendChild(card);
+    });
+    el.appendChild(grp);
+  });
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// PWA install
+let deferred;
+const banner = document.getElementById('install-banner');
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferred = e; banner.classList.remove('hidden');
+});
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if (!deferred) return;
+  deferred.prompt();
+  const { outcome } = await deferred.userChoice;
+  deferred = null; banner.classList.add('hidden');
+  if (outcome==='accepted') toast('App installed! 🎉');
+});
+document.getElementById('install-x').addEventListener('click', () => banner.classList.add('hidden'));
+window.addEventListener('appinstalled', () => { banner.classList.add('hidden'); toast('App installed! 🎉'); });
+
+// Service worker
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+</script>
+</body>
+</html>
